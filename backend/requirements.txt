@@ -1,2 +1,5 @@
 pandas
 pymongo
+fastapi
+uvicorn
+python-dotenv

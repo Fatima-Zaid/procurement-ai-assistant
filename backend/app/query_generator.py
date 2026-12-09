@@ -1,11 +1,9 @@
 from bson import json_util
-from google import genai
 from google.genai import types
 
-from app.config import GEMINI_API_KEY, GEMINI_MODEL
+from app.config import GEMINI_MODEL
+from app.gemini_client import client
 from app.prompts import SYSTEM_PROMPT
-
-client = genai.Client(api_key=GEMINI_API_KEY)
 
 
 def generate_pipeline(question):

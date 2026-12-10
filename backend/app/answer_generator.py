@@ -2,8 +2,7 @@ import json
 
 from google.genai import types
 
-from app.config import GEMINI_MODEL
-from app.gemini_client import client
+from app.gemini_client import generate
 
 ANSWER_PROMPT = """You answer questions about California state purchasing data.
 You receive a question and the database result as JSON.
@@ -21,10 +20,9 @@ Rules:
 
 def generate_answer(question, rows):
     payload = json.dumps(rows, default=str)
-    response = client.models.generate_content(
-        model=GEMINI_MODEL,
-        contents=f"Question: {question}\n\nResult:\n{payload}",
-        config=types.GenerateContentConfig(
+    response = generate(
+        f"Question: {question}\n\nResult:\n{payload}",
+        types.GenerateContentConfig(
             system_instruction=ANSWER_PROMPT,
             temperature=0,
         ),

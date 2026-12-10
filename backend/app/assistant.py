@@ -7,6 +7,7 @@ from pymongo.errors import PyMongoError
 from app.answer_generator import generate_answer
 from app.config import QUERY_TIMEOUT_MS
 from app.database import purchases
+from app.gemini_client import AIUnavailableError
 from app.query_generator import generate_pipeline
 from app.safety import EmptyPipelineError, UnsafePipelineError, validate_pipeline
 
@@ -62,12 +63,13 @@ def ask(question):
             "unsafe_pipeline",
             started,
         )
-    except genai_errors.APIError as exc:
-        logger.exception("Gemini API error")
-        if exc.code == 429:
+    except AIUnavailableError as exc:
+        logger.exception("All Gemini models failed")
+        cause = exc.__cause__
+        if isinstance(cause, genai_errors.APIError) and cause.code == 429:
             message = "Too many requests to the AI service. Wait a moment and try again."
         else:
-            message = "The AI service had a problem. Please try again."
+            message = "The AI service is busy or too slow. Please try again."
         return build_result(message, pipeline, rows, "ai_error", started)
     except PyMongoError:
         logger.exception("MongoDB error")

@@ -1,34 +1,17 @@
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
 html,
 body,
 #root {
-  height: 100%;
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: #14102a;
 }
 
 body {
-  margin: 0;
-  background: #f4f2ed;
-  color: #141413;
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
+  display: block;
 }
 
-button,
-input {
-  font: inherit;
-  color: inherit;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-  }
+#root {
+  max-width: none;
+  text-align: left;
 }

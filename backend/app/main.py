@@ -1,7 +1,9 @@
-from bson import ObjectId
+import json
+
+from bson import json_util
 from fastapi import FastAPI
-from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.assistant import ask
@@ -21,6 +23,10 @@ class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=500)
 
 
+def to_json_safe(data):
+    return json.loads(json_util.dumps(data, json_options=json_util.RELAXED_JSON_OPTIONS))
+
+
 @app.get("/health")
 def health():
     client.admin.command("ping")
@@ -30,4 +36,4 @@ def health():
 @app.post("/chat")
 def chat(request: ChatRequest):
     result = ask(request.question)
-    return jsonable_encoder(result, custom_encoder={ObjectId: str})
+    return JSONResponse(content=to_json_safe(result))

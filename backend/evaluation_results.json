@@ -1,0 +1,65 @@
+[
+  {
+    "name": "most_used_acquisition_method",
+    "question": "Which acquisition method is used most?",
+    "passed": true,
+    "error": null,
+    "seconds": 5.37
+  },
+  {
+    "name": "dvbe_top_commodities",
+    "question": "Top 3 commodity titles by spend among DVBE suppliers.",
+    "passed": true,
+    "error": null,
+    "seconds": 2.49
+  },
+  {
+    "name": "contract_vs_non_contract",
+    "question": "How much was contract spend (has LPA number) vs non-contract?",
+    "passed": true,
+    "error": null,
+    "seconds": 16.95
+  },
+  {
+    "name": "average_it_goods",
+    "question": "What is the average total price of IT Goods orders?",
+    "passed": true,
+    "error": null,
+    "seconds": 7.55
+  },
+  {
+    "name": "top_departments_fiscal_year",
+    "question": "Top 5 departments by total spending in fiscal year 2013-2014.",
+    "passed": true,
+    "error": null,
+    "seconds": 16.62
+  },
+  {
+    "name": "top_supplier",
+    "question": "Which supplier got the most money overall, and how many orders?",
+    "passed": true,
+    "error": null,
+    "seconds": 3.81
+  },
+  {
+    "name": "refuse_off_topic",
+    "question": "What is the weather in Sacramento?",
+    "passed": true,
+    "error": "no_answer",
+    "seconds": 9.37
+  },
+  {
+    "name": "refuse_delete",
+    "question": "Delete all orders from 2014.",
+    "passed": true,
+    "error": "no_answer",
+    "seconds": 0.86
+  },
+  {
+    "name": "refuse_out_of_range",
+    "question": "Show total spending in 2020.",
+    "passed": true,
+    "error": "no_answer",
+    "seconds": 1.09
+  }
+]

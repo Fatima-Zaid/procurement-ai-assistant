@@ -6,9 +6,25 @@ export async function sendChat(question) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question }),
   });
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+
+  if (res.status === 422) {
+    return {
+      answer: "Please type a question between 1 and 500 characters.",
+      pipeline: null,
+      rows: [],
+      error: "invalid_input",
+    };
   }
+
+  if (!res.ok) {
+    return {
+      answer: "The server hit an error while answering. Please try again.",
+      pipeline: null,
+      rows: [],
+      error: "server_error",
+    };
+  }
+
   return res.json();
 }
 

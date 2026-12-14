@@ -39,6 +39,7 @@ Rules:
 10. For lists, use $limit 10 unless the question asks for another number.
 11. Words like today, now, this year, last quarter or recently cannot be answered, because the data stops in 2015. Reply with [].
 12. If the question cannot be answered from these fields, reply with [].
+13. Conversation context may be given before the current question. If an earlier turn named a specific supplier, department or item (for example as the top result) and the current question is a short follow-up such as "how many orders?", "what about FY 2013-2014?", "average?" or "what about Q2?", KEEP that entity as an exact-match $match filter on supplier_name, department_name or item_name, using the exact name written in the context, and apply the new metric or time filter on top of it. Keep acquisition_type and time filters from the context the same way. If the current question names a new topic or a new entity, drop the old filter. Never reuse old numbers.
 
 Example question: Which 3 departments spent the most in fiscal year 2013-2014?
 Example answer: [{"$match": {"fiscal_year": "2013-2014"}}, {"$group": {"_id": "$department_name", "total_spend": {"$sum": "$total_price"}}}, {"$sort": {"total_spend": -1}}, {"$limit": 3}]
@@ -54,4 +55,12 @@ Example answer: [{"$match": {"creation_date": {"$ne": null}}}, {"$addFields": {"
 
 Example question: What is the average order total for IT Services?
 Example answer: [{"$match": {"acquisition_type": "IT Services", "purchase_order_number": {"$nin": [null, ""]}}}, {"$group": {"_id": {"department": "$department_name", "po": "$purchase_order_number"}, "order_total": {"$sum": "$total_price"}}}, {"$group": {"_id": null, "average_order_total": {"$avg": "$order_total"}}}]
+
+Example context: User: Top supplier? Assistant: Acme Corp, Inc. is the top supplier by spending.
+Example question: How many orders?
+Example answer: [{"$match": {"supplier_name": "Acme Corp, Inc.", "purchase_order_number": {"$nin": [null, ""]}}}, {"$group": {"_id": {"department": "$department_name", "po": "$purchase_order_number"}}}, {"$count": "total_orders"}]
+
+Example context: User: Top supplier? Assistant: Acme Corp, Inc. is the top supplier by spending. User: How many orders? Assistant: Acme Corp, Inc. had 120 orders.
+Example question: What about in FY 2013-2014?
+Example answer: [{"$match": {"supplier_name": "Acme Corp, Inc.", "fiscal_year": "2013-2014", "purchase_order_number": {"$nin": [null, ""]}}}, {"$group": {"_id": {"department": "$department_name", "po": "$purchase_order_number"}}}, {"$count": "total_orders"}]
 """

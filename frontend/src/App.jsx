@@ -1,21 +1,30 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { checkHealth, sendChat } from "./api";
-import "./App.css";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { checkHealth, sendChat } from "./api"
+import "./App.css"
 
-/* =========================================================================
-   CONSTANTS
-   ========================================================================= */
 const STARTERS = [
   "How many orders were created in March 2014?",
   "Which quarter had the highest spending?",
   "What are the most frequently ordered line items?",
-];
+]
+
+const NOTEBOOK_PRESETS = [
+  "Top 3 departments by spend in FY 2013-2014, and how many orders each?",
+  "Average order value for IT Goods",
+  "Top 5 suppliers by total spend",
+  "How much did each department spend on IT Goods?",
+  "How much was contract spend (has LPA number) vs non-contract?",
+  "Top 3 commodity titles by spend among DVBE suppliers",
+  "Which acquisition method is used most?",
+  "Delete all orders from 2014",
+  "Show total spending in 2020",
+]
 
 const WELCOME = {
   id: 0,
   role: "bot",
   text: "PENNY OS ready. Ask me about California state purchases.",
-};
+}
 
 const SKYLINE_BLOCKS = [
   { x: 0,    y: 410, w: 72,  h: 274, lit: "#241947", shade: "#150e2e" },
@@ -26,88 +35,90 @@ const SKYLINE_BLOCKS = [
   { x: 1144, y: 296, w: 68,  h: 388, lit: "#2c1e57", shade: "#171033" },
   { x: 1220, y: 380, w: 72,  h: 304, lit: "#231845", shade: "#140d2b" },
   { x: 1300, y: 332, w: 140, h: 352, lit: "#291c52", shade: "#150e2e" },
-];
+]
 
-const WIN_COLORS = ["#ffe484", "#ffd166", "#d0bfff", "#ffadc2", "#9be7ff"];
+const WIN_COLORS = ["#ffe484", "#ffd166", "#d0bfff", "#ffadc2", "#9be7ff"]
 
 const KEY_ROWS = [
   { y: 12, xStart: 42,  count: 14, w: 28,  gap: 4, keyH: 9, lipH: 3, rose: [0, 13] },
   { y: 26, xStart: 36,  count: 14, w: 29,  gap: 4, keyH: 9, lipH: 3, rose: [] },
   { y: 40, xStart: 30,  count: 14, w: 30,  gap: 4, keyH: 9, lipH: 3, rose: [13] },
   { y: 51, xStart: 126, count: 1,  w: 288, gap: 0, keyH: 7, lipH: 2, rose: [] },
-];
+]
 
-const KEY_COUNT = KEY_ROWS.reduce((n, r) => n + r.count, 0);
+const KEY_COUNT = KEY_ROWS.reduce((n, r) => n + r.count, 0)
 
-const STICKY_NOTES = ["ask nicely :)", "hue-shifted ♥", "4-frame idle", "pls & ty!"];
+const STICKY_NOTES = ["ask nicely :)", "hue-shifted ♥", "4-frame idle", "pls & ty!"]
 
-const PHOSPHOR_TINTS = ["#131026", "#0d1f19", "#1f150f"];
+const PHOSPHOR_TINTS = ["#131026", "#0d1f19", "#1f150f"]
 
-const TITLE_TINTS = [/* not used, kept for parity */];
+const MAX_HISTORY_TURNS = 4
 
-/* =========================================================================
-   AUDIO (module-scoped, matches mock's tone())
-   ========================================================================= */
-let _audioCtx = null;
+let _audioCtx = null
 function tone(freq, type = "square", dur = 0.06, gainVal = 0.035) {
   try {
     if (!_audioCtx) {
-      _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      _audioCtx = new (window.AudioContext || window.webkitAudioContext)()
     }
-    if (_audioCtx.state === "suspended") _audioCtx.resume();
-    const o = _audioCtx.createOscillator();
-    const g = _audioCtx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(freq, _audioCtx.currentTime);
-    g.gain.setValueAtTime(gainVal, _audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.0001, _audioCtx.currentTime + dur);
-    o.connect(g);
-    g.connect(_audioCtx.destination);
-    o.start();
-    o.stop(_audioCtx.currentTime + dur);
-  } catch (_) {
-    /* swallow audio errors (e.g. autoplay policy) */
-  }
+    if (_audioCtx.state === "suspended") _audioCtx.resume()
+    const o = _audioCtx.createOscillator()
+    const g = _audioCtx.createGain()
+    o.type = type
+    o.frequency.setValueAtTime(freq, _audioCtx.currentTime)
+    g.gain.setValueAtTime(gainVal, _audioCtx.currentTime)
+    g.gain.exponentialRampToValueAtTime(0.0001, _audioCtx.currentTime + dur)
+    o.connect(g)
+    g.connect(_audioCtx.destination)
+    o.start()
+    o.stop(_audioCtx.currentTime + dur)
+  } catch (_) {}
 }
 
-/* =========================================================================
-   PARTICLE BURST (matches mock's spawnBurst())
-   ========================================================================= */
 function spawnBurst(el, glyph, color = "#ff9ebb") {
-  if (!el) return;
-  const r = el.getBoundingClientRect();
-  const p = document.createElement("div");
-  p.textContent = glyph;
-  p.className = "pixel-particle fixed z-50 font-pixel-mini text-xs";
-  p.style.left = `${r.left + r.width / 2 - 6}px`;
-  p.style.top = `${r.top - 4}px`;
-  p.style.color = color;
-  document.body.appendChild(p);
-  setTimeout(() => p.remove(), 1150);
+  if (!el) return
+  const r = el.getBoundingClientRect()
+  const p = document.createElement("div")
+  p.textContent = glyph
+  p.className = "pixel-particle fixed z-50 font-pixel-mini text-xs"
+  p.style.left = `${r.left + r.width / 2 - 6}px`
+  p.style.top = `${r.top - 4}px`
+  p.style.color = color
+  document.body.appendChild(p)
+  setTimeout(() => p.remove(), 1150)
 }
 
-/* =========================================================================
-   SKYLINE (rendered once, deterministic to avoid React StrictMode jitter)
-   ========================================================================= */
+function buildHistory(messages) {
+  const turns = []
+  for (let i = 0; i < messages.length - 1; i++) {
+    const asked = messages[i]
+    const replied = messages[i + 1]
+    if (asked.role === "user" && replied.role === "bot" && replied.useful) {
+      turns.push({ role: "user", text: asked.text })
+      turns.push({ role: "assistant", text: replied.text })
+    }
+  }
+  return turns.slice(-MAX_HISTORY_TURNS)
+}
+
 function Skyline() {
   const elements = useMemo(() => {
-    const els = [];
+    const els = []
     SKYLINE_BLOCKS.forEach((b, bi) => {
-      const halfW = Math.floor(b.w / 2);
-      els.push(<rect key={`L-${bi}`} x={b.x} y={b.y} width={halfW} height={b.h} fill={b.lit} />);
-      els.push(<rect key={`R-${bi}`} x={b.x + halfW} y={b.y} width={b.w - halfW} height={b.h} fill={b.shade} />);
-      els.push(<rect key={`T-${bi}`} x={b.x} y={b.y} width={b.w} height={4} fill="#69569c" />);
+      const halfW = Math.floor(b.w / 2)
+      els.push(<rect key={`L-${bi}`} x={b.x} y={b.y} width={halfW} height={b.h} fill={b.lit} />)
+      els.push(<rect key={`R-${bi}`} x={b.x + halfW} y={b.y} width={b.w - halfW} height={b.h} fill={b.shade} />)
+      els.push(<rect key={`T-${bi}`} x={b.x} y={b.y} width={b.w} height={4} fill="#69569c" />)
 
-      const cols = Math.max(1, Math.floor((b.w - 16) / 16));
-      const rows = Math.floor((b.h - 40) / 20);
+      const cols = Math.max(1, Math.floor((b.w - 16) / 16))
+      const rows = Math.floor((b.h - 40) / 20)
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          const lit = (r + c * 3) % 3 === 0 || (r * 7 + c * 11 + bi) % 5 < 2;
-          if (!lit) continue;
-          const wx = b.x + 8 + c * 16;
-          const wy = b.y + 12 + r * 20;
-          const isShaded = wx >= b.x + halfW;
-          els.push(<rect key={`WR-${bi}-${r}-${c}`} x={wx} y={wy} width={8} height={8} fill="#0d081c" />);
+          const lit = (r + c * 3) % 3 === 0 || (r * 7 + c * 11 + bi) % 5 < 2
+          if (!lit) continue
+          const wx = b.x + 8 + c * 16
+          const wy = b.y + 12 + r * 20
+          const isShaded = wx >= b.x + halfW
+          els.push(<rect key={`WR-${bi}-${r}-${c}`} x={wx} y={wy} width={8} height={8} fill="#0d081c" />)
           els.push(
             <rect
               key={`WP-${bi}-${r}-${c}`}
@@ -119,33 +130,30 @@ function Skyline() {
               opacity={isShaded ? 0.55 : 1}
               className={(r + c) % 4 === 0 ? "twinkle-4f-c" : undefined}
             />
-          );
+          )
         }
       }
-    });
-    return els;
-  }, []);
+    })
+    return els
+  }, [])
 
-  return <g id="city-skyline-layer">{elements}</g>;
+  return <g id="city-skyline-layer">{elements}</g>
 }
 
-/* =========================================================================
-   3D KEYCAPS
-   ========================================================================= */
 const Keyboard = function Keyboard({ pressedKey }) {
   const keys = useMemo(() => {
-    const els = [];
-    let globalIdx = 0;
+    const els = []
+    let globalIdx = 0
     KEY_ROWS.forEach((row, ri) => {
-      let curX = row.xStart;
+      let curX = row.xStart
       for (let i = 0; i < row.count; i++) {
-        const isRose = row.rose.includes(i);
-        const topFill = isRose ? "#e896a8" : "#ffffff";
-        const lipFill = isRose ? "#9e5266" : "#9d94b8";
-        const currentIdx = globalIdx;
+        const isRose = row.rose.includes(i)
+        const topFill = isRose ? "#e896a8" : "#ffffff"
+        const lipFill = isRose ? "#9e5266" : "#9d94b8"
+        const currentIdx = globalIdx
         els.push(
           <rect key={`lip-${ri}-${i}`} x={curX} y={row.y + row.keyH - 1} width={row.w} height={row.lipH} fill={lipFill} />
-        );
+        )
         els.push(
           <rect
             key={`top-${ri}-${i}`}
@@ -155,20 +163,17 @@ const Keyboard = function Keyboard({ pressedKey }) {
             height={row.keyH}
             fill={pressedKey === currentIdx ? "#ffe082" : topFill}
           />
-        );
-        curX += row.w + row.gap;
-        globalIdx++;
+        )
+        curX += row.w + row.gap
+        globalIdx++
       }
-    });
-    return els;
-  }, [pressedKey]);
+    })
+    return els
+  }, [pressedKey])
 
-  return <g id="keyboard-3d-keys">{keys}</g>;
-};
+  return <g id="keyboard-3d-keys">{keys}</g>
+}
 
-/* =========================================================================
-   SPRITES
-   ========================================================================= */
 function SkyStars() {
   return (
     <>
@@ -192,7 +197,7 @@ function SkyStars() {
       <rect x="640" y="88" width="4" height="4" fill="#d9ceff" className="twinkle-4f-d" />
       <rect x="1120" y="168" width="4" height="4" fill="#fff5cc" className="twinkle-4f-a" />
     </>
-  );
+  )
 }
 
 function Moon() {
@@ -226,7 +231,7 @@ function Moon() {
       <rect x="48" y="72" width="24" height="4" fill="#9c7332" />
       <rect x="28" y="76" width="36" height="4" fill="#9c7332" />
     </g>
-  );
+  )
 }
 
 function StringBulbs() {
@@ -246,7 +251,7 @@ function StringBulbs() {
       </defs>
       <rect width="100%" height="20" fill="url(#string-bulbs)" />
     </svg>
-  );
+  )
 }
 
 function CatSprite() {
@@ -290,7 +295,7 @@ function CatSprite() {
       <rect x="0" y="52" width="128" height="6" fill="#ebe7f5" />
       <rect x="0" y="58" width="128" height="6" fill="#7c7394" />
     </svg>
-  );
+  )
 }
 
 function PlantSprite() {
@@ -313,18 +318,14 @@ function PlantSprite() {
       <rect x="40" y="52" width="8" height="16" fill="#8f483c" />
       <rect x="16" y="68" width="32" height="4" fill="#6e342b" />
     </svg>
-  );
+  )
 }
 
 function CandleSprite({ candleOn }) {
   return (
     <svg id="sprite-candle" className="pixel-svg w-[52px] h-[68px]" viewBox="0 0 52 68">
       <rect x="8" y="60" width="36" height="6" fill="#120c22" opacity="0.75" />
-      <g
-        id="candle-flame-wrap"
-        className="flame-4f"
-        style={{ display: candleOn ? "block" : "none" }}
-      >
+      <g id="candle-flame-wrap" className="flame-4f" style={{ display: candleOn ? "block" : "none" }}>
         <rect x="20" y="4" width="8" height="8" fill="#ff9f1c" />
         <rect x="24" y="8" width="4" height="8" fill="#fff4bd" />
         <rect x="20" y="16" width="8" height="4" fill="#ffbe3b" />
@@ -339,7 +340,7 @@ function CandleSprite({ candleOn }) {
       <rect x="32" y="44" width="4" height="12" fill="#94681c" />
       <rect x="12" y="56" width="28" height="4" fill="#7a5314" />
     </svg>
-  );
+  )
 }
 
 function MugSprite() {
@@ -363,7 +364,7 @@ function MugSprite() {
       <rect x="48" y="34" width="4" height="12" fill="#bd9ea8" />
       <rect x="44" y="46" width="8" height="4" fill="#9c7e88" />
     </svg>
-  );
+  )
 }
 
 function NotepadSprite() {
@@ -386,7 +387,7 @@ function NotepadSprite() {
       <rect x="16" y="62" width="32" height="2" fill="#ffe49e" />
       <rect x="48" y="62" width="8" height="4" fill="#3a3152" />
     </svg>
-  );
+  )
 }
 
 function PennyAvatar() {
@@ -413,14 +414,11 @@ function PennyAvatar() {
       <rect x="12" y="36" width="8" height="12" fill="#444059" />
       <rect x="24" y="36" width="8" height="12" fill="#322e42" />
     </svg>
-  );
+  )
 }
 
-/* =========================================================================
-   MESSAGE
-   ========================================================================= */
 function asText(value) {
-  return typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  return typeof value === "string" ? value : JSON.stringify(value, null, 2)
 }
 
 function Details({ label, children }) {
@@ -429,7 +427,7 @@ function Details({ label, children }) {
       <summary>{label}</summary>
       <pre>{children}</pre>
     </details>
-  );
+  )
 }
 
 function Message({ msg }) {
@@ -441,10 +439,11 @@ function Message({ msg }) {
           <p className="whitespace-pre-wrap break-words">{msg.text}</p>
         </div>
       </div>
-    );
+    )
   }
 
-  const hasRows = Array.isArray(msg.rows) && msg.rows.length > 0;
+  const hasQuery = Array.isArray(msg.query) && msg.query.length > 0
+  const hasRows = Array.isArray(msg.rows) && msg.rows.length > 0
   return (
     <div className="flex items-start gap-2.5">
       <div className="shrink-0 bg-[#1c1636] border-2 border-[#5c4f8f] p-1 shadow-[2px_2px_0px_#090614]">
@@ -463,70 +462,80 @@ function Message({ msg }) {
           </div>
         )}
         <p className="whitespace-pre-wrap break-words">{msg.text}</p>
-        {msg.query && <Details label="MONGO QUERY">{asText(msg.query)}</Details>}
+        {hasQuery && <Details label="MONGO QUERY">{asText(msg.query)}</Details>}
         {hasRows && <Details label={`RAW ROWS (${msg.rows.length})`}>{asText(msg.rows.slice(0, 10))}</Details>}
       </div>
     </div>
-  );
+  )
 }
 
-/* =========================================================================
-   MAIN APP
-   ========================================================================= */
 export default function App() {
-  // chat / backend
-  const [messages, setMessages] = useState([WELCOME]);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [online, setOnline] = useState(null);
+  const [messages, setMessages] = useState([WELCOME])
+  const [input, setInput] = useState("")
+  const [loading, setLoading] = useState(false)
+  const [online, setOnline] = useState(null)
+  const [pwrOn, setPwrOn] = useState(true)
+  const [showStandby, setShowStandby] = useState(false)
+  const [candleOn, setCandleOn] = useState(true)
+  const [stickyIdx, setStickyIdx] = useState(0)
+  const [tintIdx, setTintIdx] = useState(0)
+  const [pressedKey, setPressedKey] = useState(-1)
+  const [notebookOpen, setNotebookOpen] = useState(false)
+  const [savedQueries, setSavedQueries] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("penny_saved_queries") || "[]")
+    } catch {
+      return []
+    }
+  })
 
-  // UI chrome (local, no backend impact)
-  const [pwrOn, setPwrOn] = useState(true);
-  const [showStandby, setShowStandby] = useState(false);
-  const [candleOn, setCandleOn] = useState(true);
-  const [stickyIdx, setStickyIdx] = useState(0);
-  const [tintIdx, setTintIdx] = useState(0);
-  const [pressedKey, setPressedKey] = useState(-1);
-  const [scratchpadOpen, setScratchpadOpen] = useState(false);
+  const feedRef = useRef(null)
+  const inputRef = useRef(null)
+  const nextId = useRef(1)
 
-  const feedRef = useRef(null);
-  const inputRef = useRef(null);
-  const nextId = useRef(1);
-
-  /* Health polling — unchanged from your original App.jsx */
   useEffect(() => {
-    checkHealth().then(setOnline);
-    const t = setInterval(() => checkHealth().then(setOnline), 15000);
-    return () => clearInterval(t);
-  }, []);
+    checkHealth().then(setOnline)
+    const t = setInterval(() => checkHealth().then(setOnline), 15000)
+    return () => clearInterval(t)
+  }, [])
 
-  /* Auto-scroll on new content */
   useEffect(() => {
-    const feed = feedRef.current;
-    if (feed) feed.scrollTop = feed.scrollHeight;
-  }, [messages, loading]);
+    const feed = feedRef.current
+    if (feed) feed.scrollTop = feed.scrollHeight
+  }, [messages, loading])
 
-  /* ---- send() — your original logic preserved ---- */
+  const saveQuery = useCallback((question) => {
+    if (!question || STARTERS.includes(question) || NOTEBOOK_PRESETS.includes(question)) return
+    setSavedQueries((prev) => {
+      if (prev.includes(question)) return prev
+      const next = [question, ...prev].slice(0, 10)
+      localStorage.setItem("penny_saved_queries", JSON.stringify(next))
+      return next
+    })
+  }, [])
+
   const send = useCallback(
     async (text) => {
-      const question = text.trim();
-      if (!question || loading) return;
+      const question = text.trim()
+      if (!question || loading) return
 
-      // Auto-wake the CRT if it's in standby
       if (!pwrOn) {
-        setPwrOn(true);
-        setShowStandby(false);
-        tone(440, "square", 0.07);
-        setTimeout(() => tone(880, "square", 0.1), 70);
+        setPwrOn(true)
+        setShowStandby(false)
+        tone(440, "square", 0.07)
+        setTimeout(() => tone(880, "square", 0.1), 70)
       }
 
-      tone(587.33, "square", 0.06);
-      setMessages((prev) => [...prev, { id: nextId.current++, role: "user", text: question }]);
-      setInput("");
-      setLoading(true);
+      const history = buildHistory(messages)
+
+      tone(587.33, "square", 0.06)
+      setMessages((prev) => [...prev, { id: nextId.current++, role: "user", text: question }])
+      setInput("")
+      setLoading(true)
 
       try {
-        const data = await sendChat(question);
+        const data = await sendChat(question, history)
+        const hasPipeline = Array.isArray(data.pipeline) && data.pipeline.length > 0
         setMessages((prev) => [
           ...prev,
           {
@@ -536,11 +545,13 @@ export default function App() {
             query: data.pipeline,
             rows: data.rows,
             error: Boolean(data.error),
+            useful: !data.error && hasPipeline,
             polite: /\b(please|pls|thank|thanks)\b/i.test(question),
           },
-        ]);
-        setOnline(true);
-        tone(783.99, "triangle", 0.09);
+        ])
+        saveQuery(question)
+        setOnline(true)
+        tone(783.99, "triangle", 0.09)
       } catch {
         setMessages((prev) => [
           ...prev,
@@ -548,105 +559,103 @@ export default function App() {
             id: nextId.current++,
             role: "bot",
             error: true,
+            useful: false,
             text: "Connection lost. Start the backend on port 8000 and try again.",
           },
-        ]);
-        setOnline(false);
+        ])
+        setOnline(false)
       } finally {
-        setLoading(false);
-        inputRef.current?.focus();
+        setLoading(false)
+        inputRef.current?.focus()
       }
     },
-    [loading, pwrOn]
-  );
+    [loading, messages, pwrOn, saveQuery]
+  )
 
   function handleSubmit(e) {
-    e.preventDefault();
-    send(input);
+    e.preventDefault()
+    send(input)
   }
 
   function handleInputKeyDown() {
-    tone(290 + Math.random() * 150, "triangle", 0.04, 0.03);
-    const idx = Math.floor(Math.random() * KEY_COUNT);
-    setPressedKey(idx);
-    setTimeout(() => setPressedKey(-1), 100);
+    tone(290 + Math.random() * 150, "triangle", 0.04, 0.03)
+    const idx = Math.floor(Math.random() * KEY_COUNT)
+    setPressedKey(idx)
+    setTimeout(() => setPressedKey(-1), 100)
   }
 
-  /* ---- UI handlers ---- */
   function clearTerminal() {
-    tone(330, "square", 0.06);
-    setMessages([WELCOME]);
-    nextId.current = 1;
+    tone(330, "square", 0.06)
+    setMessages([WELCOME])
+    nextId.current = 1
   }
 
   function toggleMonitorPower() {
     if (pwrOn) {
-      setPwrOn(false);
-      tone(280, "sawtooth", 0.12);
-      setTimeout(() => setShowStandby(true), 310);
+      setPwrOn(false)
+      tone(280, "sawtooth", 0.12)
+      setTimeout(() => setShowStandby(true), 310)
     } else {
-      setPwrOn(true);
-      setShowStandby(false);
-      tone(440, "square", 0.07);
-      setTimeout(() => tone(880, "square", 0.1), 70);
+      setPwrOn(true)
+      setShowStandby(false)
+      tone(440, "square", 0.07)
+      setTimeout(() => tone(880, "square", 0.1), 70)
     }
   }
 
   function cyclePhosphorTint() {
-    setTintIdx((i) => (i + 1) % PHOSPHOR_TINTS.length);
-    tone(520, "square", 0.05);
+    setTintIdx((i) => (i + 1) % PHOSPHOR_TINTS.length)
+    tone(520, "square", 0.05)
   }
 
   function cycleStickyNote() {
-    setStickyIdx((i) => (i + 1) % STICKY_NOTES.length);
-    tone(740, "square", 0.05, 0.03);
+    setStickyIdx((i) => (i + 1) % STICKY_NOTES.length)
+    tone(740, "square", 0.05, 0.03)
   }
 
   function interactCat(e) {
-    tone(659.25, "sine", 0.11, 0.05);
-    setTimeout(() => tone(880, "sine", 0.12, 0.05), 75);
-    spawnBurst(e.currentTarget, "♥", "#ff8fa3");
+    tone(659.25, "sine", 0.11, 0.05)
+    setTimeout(() => tone(880, "sine", 0.12, 0.05), 75)
+    spawnBurst(e.currentTarget, "♥", "#ff8fa3")
   }
   function interactPlant(e) {
-    tone(440, "triangle", 0.08);
-    spawnBurst(e.currentTarget, "✦", "#a8f0ad");
+    tone(440, "triangle", 0.08)
+    spawnBurst(e.currentTarget, "✦", "#a8f0ad")
   }
   function interactCandle() {
-    setCandleOn((c) => !c);
-    tone(candleOn ? 220 : 587.33, "sine", 0.09);
+    setCandleOn((c) => !c)
+    tone(candleOn ? 220 : 587.33, "sine", 0.09)
   }
   function interactMug(e) {
-    tone(523.25, "sine", 0.09);
-    setTimeout(() => tone(659.25, "sine", 0.11), 80);
-    spawnBurst(e.currentTarget, "♨", "#fff3c4");
+    tone(523.25, "sine", 0.09)
+    setTimeout(() => tone(659.25, "sine", 0.11), 80)
+    spawnBurst(e.currentTarget, "♨", "#fff3c4")
   }
 
   function recheckHealth() {
-    tone(660, "square", 0.07);
-    checkHealth().then(setOnline);
+    tone(660, "square", 0.07)
+    checkHealth().then(setOnline)
   }
 
-  function pickScratchpadQuery(q) {
-    setScratchpadOpen(false);
-    send(q);
+  function pickNotebookQuery(q) {
+    setNotebookOpen(false)
+    send(q)
   }
 
-  /* ---- derived online state ---- */
-  const statusLabel = online === null ? "CHECKING" : online ? "ONLINE" : "OFFLINE";
+  const statusLabel = online === null ? "CHECKING" : online ? "ONLINE" : "OFFLINE"
   const dotColor =
-    online === null ? "bg-[#f5d27a]" : online ? "bg-[#74AA63]" : "bg-[#E86A7A]";
+    online === null ? "bg-[#f5d27a]" : online ? "bg-[#74AA63]" : "bg-[#E86A7A]"
   const labelColor =
     online === null
       ? "text-[#6b5a1a]"
       : online
       ? "text-[#1f4d18]"
-      : "text-[#7a1c28]";
+      : "text-[#7a1c28]"
 
-  const viewportTint = PHOSPHOR_TINTS[tintIdx];
+  const viewportTint = PHOSPHOR_TINTS[tintIdx]
 
   return (
     <div className="relative flex flex-col justify-between h-screen w-screen overflow-hidden bg-[#0d091d] font-terminal text-[#ebe6fc]">
-      {/* Ambient pools */}
       <div
         className="pointer-events-none fixed inset-0 z-10 transition-opacity duration-300"
         style={{
@@ -663,14 +672,12 @@ export default function App() {
         }}
       />
 
-      {/* Top string lights */}
       <header className="relative z-30 w-full flex items-center justify-between px-3 sm:px-6 pt-1.5">
         <div className="pointer-events-none fixed top-0 left-0 w-full h-5 z-20">
           <StringBulbs />
         </div>
       </header>
 
-      {/* Sky */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
         <svg className="pixel-svg w-full h-full" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
           <defs>
@@ -699,10 +706,8 @@ export default function App() {
         </svg>
       </div>
 
-      {/* Main workspace */}
       <main className="relative z-20 flex-1 w-full flex flex-col items-center justify-end px-2 sm:px-4 pb-0">
         <div className="relative w-full max-w-[880px] flex flex-col items-center">
-          {/* Cat on top */}
           <div
             id="prop-cat"
             onClick={interactCat}
@@ -712,9 +717,7 @@ export default function App() {
             <CatSprite />
           </div>
 
-          {/* Monitor row */}
           <div className="relative w-full flex items-end justify-center gap-2 sm:gap-5">
-            {/* Plant */}
             <div
               id="prop-plant"
               onClick={interactPlant}
@@ -724,7 +727,6 @@ export default function App() {
               <PlantSprite />
             </div>
 
-            {/* CRT chassis */}
             <div className="dimetric-monitor-shell relative z-30 w-full max-w-[660px] p-2.5 sm:p-4 flex flex-col">
               <div className="dimetric-bezel-recess relative w-full p-1.5 sm:p-2">
                 <div
@@ -736,7 +738,6 @@ export default function App() {
                 >
                   <div className="crt-scanlines pointer-events-none absolute inset-0 z-20" />
 
-                  {/* Title bar */}
                   <div className="relative z-10 flex items-center justify-between bg-[#d4cee6] border-b-2 border-[#18122b] px-2 py-1 text-[#18122b]">
                     <div className="flex items-center gap-1">
                       <button
@@ -775,7 +776,6 @@ export default function App() {
                     </button>
                   </div>
 
-                  {/* Feed */}
                   <div
                     id="terminal-feed"
                     ref={feedRef}
@@ -822,7 +822,6 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* Composer */}
                   <form
                     onSubmit={handleSubmit}
                     className="relative z-10 bg-[#100c22] border-t-2 border-[#392f5e] px-2.5 py-2 flex items-center gap-2"
@@ -851,7 +850,6 @@ export default function App() {
                     </button>
                   </form>
 
-                  {/* Standby overlay */}
                   <div
                     id="crt-standby"
                     className={`${
@@ -866,7 +864,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Lower bezel */}
               <div className="mt-2.5 flex flex-col gap-2">
                 <div className="flex items-center justify-between px-1">
                   <div className="flex items-center gap-2">
@@ -879,7 +876,7 @@ export default function App() {
                       className="pixel-btn w-4 h-4 bg-[#ebe7f2] border-2 border-[#1e1733] shadow-[inset_1px_1px_0px_#fff]"
                     />
                     <button
-                      onClick={() => send("Show top California departments by spend, please!")}
+                      onClick={() => send("Top 5 departments by spend in FY 2013-2014, please!")}
                       title="Quick Agency Query"
                       className="pixel-btn w-4 h-4 bg-[#ebe7f2] border-2 border-[#1e1733] shadow-[inset_1px_1px_0px_#fff]"
                     />
@@ -947,7 +944,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Candle */}
             <div
               id="prop-candle"
               onClick={interactCandle}
@@ -959,7 +955,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* Desk */}
         <div className="relative z-20 w-full mt-1">
           <div
             className="w-full h-2"
@@ -970,20 +965,18 @@ export default function App() {
           />
           <div className="w-full bg-gradient-to-b from-[#2f224f] via-[#22183d] to-[#150e29] border-t-2 border-[#5c488c] pt-2 pb-3 px-4 flex items-center justify-center">
             <div className="w-full max-w-[940px] flex items-center justify-between sm:justify-around gap-3">
-              {/* Notepad */}
               <div
                 id="prop-notepad"
                 onClick={() => {
-                  tone(523.25, "triangle", 0.06);
-                  setScratchpadOpen(true);
+                  tone(523.25, "triangle", 0.06)
+                  setNotebookOpen(true)
                 }}
-                title="Click to open saved queries notepad"
+                title="Click to open saved queries notebook"
                 className="prop-hit flex flex-col items-center"
               >
                 <NotepadSprite />
               </div>
 
-              {/* Keyboard */}
               <div className="flex flex-col items-center">
                 <svg
                   id="sprite-keyboard"
@@ -1000,7 +993,6 @@ export default function App() {
                 </svg>
               </div>
 
-              {/* Mug */}
               <div
                 id="prop-mug"
                 onClick={interactMug}
@@ -1014,42 +1006,52 @@ export default function App() {
         </div>
       </main>
 
-      {/* Scratchpad modal */}
       <div
-        id="scratchpad-modal"
+        id="notebook-modal"
         className={`${
-          scratchpadOpen ? "flex" : "hidden"
+          notebookOpen ? "flex" : "hidden"
         } fixed inset-0 z-50 bg-black/75 items-center justify-center p-4`}
       >
-        <div className="w-full max-w-md bg-[#faf2f5] border-4 border-[#18122b] text-[#1f1736] shadow-[8px_8px_0px_#090614]">
-          <div className="bg-[#e8b7c6] border-b-4 border-[#18122b] px-3 py-2 flex items-center justify-between">
-            <span className="font-pixel-mini text-[10px]">SCRATCHPAD.TXT</span>
+        <div className="w-full max-w-lg max-h-[85vh] flex flex-col bg-[#faf2f5] border-4 border-[#18122b] text-[#1f1736] shadow-[8px_8px_0px_#090614]">
+          <div className="bg-[#e8b7c6] border-b-4 border-[#18122b] px-3 py-2 flex items-center justify-between shrink-0">
+            <span className="font-pixel-mini text-[10px]">NOTEBOOK.TXT</span>
             <button
-              onClick={() => setScratchpadOpen(false)}
+              onClick={() => setNotebookOpen(false)}
               className="pixel-btn bg-[#18122b] text-white px-2 py-0.5 font-pixel-mini text-[10px]"
             >
               X
             </button>
           </div>
-          <div className="p-4 space-y-2 text-lg">
-            {STARTERS.map((q) => (
-              <button
-                key={q}
-                onClick={() => pickScratchpadQuery(q)}
-                className="w-full text-left bg-white hover:bg-[#fff0f5] border-2 border-[#8c7082] px-3 py-1.5"
-              >
-                ★ {q}
-              </button>
-            ))}
-            <button
-              onClick={() => pickScratchpadQuery("Show top California departments by spend, please!")}
-              className="w-full text-left bg-white hover:bg-[#fff0f5] border-2 border-[#8c7082] px-3 py-1.5"
-            >
-              ★ Show top California departments by spend, please!
-            </button>
+          <div className="p-4 space-y-3 text-lg overflow-y-auto crt-scroll">
+            {savedQueries.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="font-pixel-mini text-[9px] text-[#6b4760]">RECENT</div>
+                {savedQueries.map((q) => (
+                  <button
+                    key={`saved-${q}`}
+                    onClick={() => pickNotebookQuery(q)}
+                    className="w-full text-left bg-[#fff8e7] hover:bg-[#ffefd0] border-2 border-[#b88c5a] px-3 py-1.5"
+                  >
+                    ↺ {q}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <div className="font-pixel-mini text-[9px] text-[#6b4760]">PRESETS</div>
+              {NOTEBOOK_PRESETS.map((q) => (
+                <button
+                  key={q}
+                  onClick={() => pickNotebookQuery(q)}
+                  className="w-full text-left bg-white hover:bg-[#fff0f5] border-2 border-[#8c7082] px-3 py-1.5"
+                >
+                  ★ {q}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
     </div>
-  );
+  )
 }

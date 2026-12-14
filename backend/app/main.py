@@ -1,4 +1,5 @@
 import json
+from typing import Literal
 
 from bson import json_util
 from fastapi import FastAPI
@@ -19,8 +20,14 @@ app.add_middleware(
 )
 
 
+class HistoryTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(max_length=4000)
+
+
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=500)
+    history: list[HistoryTurn] = Field(default_factory=list, max_length=10)
 
 
 def to_json_safe(data):
@@ -35,5 +42,6 @@ def health():
 
 @app.post("/chat")
 def chat(request: ChatRequest):
-    result = ask(request.question)
+    history = [turn.model_dump() for turn in request.history]
+    result = ask(request.question, history)
     return JSONResponse(content=to_json_safe(result))

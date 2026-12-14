@@ -1,3 +1,4 @@
+import json
 import logging
 from typing import Optional, TypedDict
 
@@ -17,6 +18,7 @@ MAX_TRIES = 3
 
 class AgentState(TypedDict):
     question: str
+    history: list
     pipeline: Optional[list]
     rows: list
     error: Optional[str]
@@ -43,6 +45,15 @@ def add_fiscal_label(rows):
     return labeled
 
 
+def quarter_basis(pipeline):
+    text = json.dumps(pipeline, default=str)
+    if "fy_start" in text or "fiscal_year_start" in text:
+        return "fiscal"
+    if '"$ceil"' in text and '"$month"' in text:
+        return "calendar"
+    return None
+
+
 def write_query(state):
     tries = state["tries"] + 1
     logger.info("Agent attempt %s", tries)
@@ -50,7 +61,7 @@ def write_query(state):
     if state["error"]:
         feedback = {"previous_pipeline": state["pipeline"], "problem": state["error"]}
     try:
-        pipeline = generate_pipeline(state["question"], feedback)
+        pipeline = generate_pipeline(state["question"], feedback, state["history"])
     except ValueError as exc:
         return {
             "pipeline": None,
@@ -88,7 +99,12 @@ def run_query(state):
 
 
 def write_answer(state):
-    answer = generate_answer(state["question"], add_fiscal_label(state["rows"]))
+    answer = generate_answer(
+        state["question"],
+        add_fiscal_label(state["rows"]),
+        state["history"],
+        quarter_basis(state["pipeline"]),
+    )
     return {"answer": answer}
 
 
@@ -116,9 +132,10 @@ graph.add_edge("write_answer", END)
 agent = graph.compile()
 
 
-def run_agent(question):
+def run_agent(question, history=None):
     start_state = {
         "question": question,
+        "history": history or [],
         "pipeline": None,
         "rows": [],
         "error": None,

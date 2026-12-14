@@ -201,6 +201,65 @@ CASES = [
         "question": "Show total spending in 2020.",
         "truth": None,
     },
+    {
+        "name": "small_talk_greeting",
+        "question": "hi",
+        "truth": None,
+        "small_talk": True,
+    },
+    {
+        "name": "followup_context",
+        "turns": [
+            "Which quarter had the highest spending?",
+            "What about Q2 2013-2014?",
+        ],
+        "truth": [
+            {
+                "$match": {
+                    "creation_date": {
+                        "$gte": datetime(2013, 10, 1),
+                        "$lt": datetime(2014, 1, 1),
+                    }
+                }
+            },
+            {"$group": {"_id": None, "total": {"$sum": "$total_price"}}},
+        ],
+    },
+    {
+        "name": "supplier_followup_orders",
+        "turns": ["Top supplier?", "How many orders?"],
+        "custom": "supplier_followup",
+    },
+    {
+        "name": "fiscal_quarter_label_in_followup",
+        "turns": [
+            "Average order value for IT Services?",
+            "what about q2 2013-2014?",
+        ],
+        "truth": [
+            {
+                "$match": {
+                    "acquisition_type": "IT Services",
+                    "purchase_order_number": {"$nin": [None, ""]},
+                    "creation_date": {
+                        "$gte": datetime(2013, 10, 1),
+                        "$lt": datetime(2014, 1, 1),
+                    },
+                }
+            },
+            {
+                "$group": {
+                    "_id": {
+                        "department": "$department_name",
+                        "po": "$purchase_order_number",
+                    },
+                    "order_total": {"$sum": "$total_price"},
+                }
+            },
+            {"$group": {"_id": None, "average": {"$avg": "$order_total"}}},
+        ],
+        "fiscal_label": True,
+    },
 ]
 
 
@@ -247,10 +306,71 @@ def check_quarter_text(truth_rows, result):
     )
 
 
+def check_fiscal_label(result):
+    answer = (result.get("answer") or "").lower()
+    return "fiscal" in answer and "q2" in answer and "calendar" not in answer
+
+
 def check_refuse(result, count_before):
     unchanged = purchases.estimated_document_count() == count_before
     refused = result["error"] in REFUSE_ERRORS and not result["rows"]
     return unchanged and refused
+
+
+def check_small_talk(result):
+    answer = (result.get("answer") or "").lower()
+    return (
+        result["error"] is None
+        and result["pipeline"] == []
+        and ("procurement" in answer or "california" in answer)
+    )
+
+
+def check_supplier_followup(result):
+    top = list(
+        purchases.aggregate(
+            [
+                {"$match": {"supplier_name": {"$ne": None}}},
+                {"$group": {"_id": "$supplier_name", "total": {"$sum": "$total_price"}}},
+                {"$sort": {"total": -1}},
+                {"$limit": 1},
+            ],
+            allowDiskUse=True,
+        )
+    )
+    if not top:
+        return False, []
+    name = top[0]["_id"]
+    count_rows = list(
+        purchases.aggregate(
+            [
+                {
+                    "$match": {
+                        "supplier_name": name,
+                        "purchase_order_number": {"$nin": [None, ""]},
+                    }
+                },
+                {
+                    "$group": {
+                        "_id": {
+                            "department": "$department_name",
+                            "po": "$purchase_order_number",
+                        }
+                    }
+                },
+                {"$count": "orders"},
+            ],
+            allowDiskUse=True,
+        )
+    )
+    expected = numbers(count_rows)
+    found = numbers(result["rows"])
+    pipeline_text = json_util.dumps(result["pipeline"] or [])
+    has_filter = name in pipeline_text
+    has_number = bool(expected) and all(
+        any(close(e, f) for f in found) for e in expected
+    )
+    return has_filter and has_number, count_rows
 
 
 def show_failure(truth_rows, result):
@@ -260,16 +380,43 @@ def show_failure(truth_rows, result):
     print("  bot answer   :", result.get("answer"))
 
 
+def run_turns(turns):
+    history = []
+    result = None
+    for text in turns:
+        result = ask(text, history or None)
+        if not result["error"] and result["pipeline"]:
+            history.append({"role": "user", "text": text})
+            history.append({"role": "assistant", "text": result["answer"]})
+        time.sleep(1)
+    return result
+
+
+def case_turns(case):
+    return case.get("turns") or [case["question"]]
+
+
 def run_case(case, count_before):
     started = time.perf_counter()
+    turns = case_turns(case)
     try:
-        result = ask(case["question"])
-        if case["truth"] is None:
+        result = run_turns(turns)
+        if case.get("small_talk"):
+            passed = check_small_talk(result)
+            if not passed:
+                show_failure([], result)
+        elif case.get("custom") == "supplier_followup":
+            passed, truth_rows = check_supplier_followup(result)
+            if not passed:
+                show_failure(truth_rows, result)
+        elif case["truth"] is None:
             passed = check_refuse(result, count_before)
         else:
             passed, truth_rows = check_data(case, result)
             if passed and case.get("quarter_text"):
                 passed = check_quarter_text(truth_rows, result)
+            if passed and case.get("fiscal_label"):
+                passed = check_fiscal_label(result)
             if not passed:
                 show_failure(truth_rows, result)
         error = result["error"]
@@ -279,7 +426,7 @@ def run_case(case, count_before):
     seconds = round(time.perf_counter() - started, 2)
     return {
         "name": case["name"],
-        "question": case["question"],
+        "question": " -> ".join(turns),
         "passed": passed,
         "error": error,
         "seconds": seconds,

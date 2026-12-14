@@ -1,11 +1,11 @@
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000"
 
-export async function sendChat(question) {
+export async function sendChat(question, history = []) {
   const res = await fetch(`${API_URL}/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question }),
-  });
+    body: JSON.stringify({ question, history }),
+  })
 
   if (res.status === 422) {
     return {
@@ -13,7 +13,7 @@ export async function sendChat(question) {
       pipeline: null,
       rows: [],
       error: "invalid_input",
-    };
+    }
   }
 
   if (!res.ok) {
@@ -22,17 +22,17 @@ export async function sendChat(question) {
       pipeline: null,
       rows: [],
       error: "server_error",
-    };
+    }
   }
 
-  return res.json();
+  return res.json()
 }
 
 export async function checkHealth() {
   try {
-    const res = await fetch(`${API_URL}/health`);
-    return res.ok;
+    const res = await fetch(`${API_URL}/health`)
+    return res.ok
   } catch {
-    return false;
+    return false
   }
 }

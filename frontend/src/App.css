@@ -250,3 +250,19 @@ main > div:last-child {
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
 }
+
+
+@keyframes stepThinkBar {
+  0%, 33%   { opacity: 1; background-color: #f2a7c3; }
+  34%, 100% { opacity: 0.2; background-color: #5c4f8f; }
+}
+
+#terminal-feed p.font-pixel-mini span b:nth-child(1) {
+  animation: stepThinkBar 1.2s steps(1, end) infinite;
+}
+#terminal-feed p.font-pixel-mini span b:nth-child(2) {
+  animation: stepThinkBar 1.2s steps(1, end) infinite 0.3s;
+}
+#terminal-feed p.font-pixel-mini span b:nth-child(3) {
+  animation: stepThinkBar 1.2s steps(1, end) infinite 0.6s;
+}

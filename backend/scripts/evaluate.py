@@ -1,6 +1,7 @@
 import json
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -11,6 +12,44 @@ from app.assistant import ask
 from app.database import purchases
 
 REFUSE_ERRORS = {"no_answer", "unsafe_pipeline", "bad_pipeline"}
+
+FISCAL_QUARTER_TRUTH = [
+    {"$match": {"creation_date": {"$ne": None}}},
+    {
+        "$addFields": {
+            "m": {"$month": "$creation_date"},
+            "y": {"$year": "$creation_date"},
+        }
+    },
+    {
+        "$addFields": {
+            "fy_start": {
+                "$cond": [{"$gte": ["$m", 7]}, "$y", {"$subtract": ["$y", 1]}]
+            },
+            "fq": {
+                "$add": [
+                    {
+                        "$floor": {
+                            "$divide": [
+                                {"$mod": [{"$add": ["$m", 5]}, 12]},
+                                3,
+                            ]
+                        }
+                    },
+                    1,
+                ]
+            },
+        }
+    },
+    {
+        "$group": {
+            "_id": {"fiscal_year_start": "$fy_start", "fiscal_quarter": "$fq"},
+            "total": {"$sum": "$total_price"},
+        }
+    },
+    {"$sort": {"total": -1}},
+    {"$limit": 1},
+]
 
 CASES = [
     {
@@ -50,8 +89,21 @@ CASES = [
         "name": "average_it_goods",
         "question": "What is the average total price of IT Goods orders?",
         "truth": [
-            {"$match": {"acquisition_type": "IT Goods", "purchase_order_number": {"$ne": None}}},
-            {"$group": {"_id": "$purchase_order_number", "order_total": {"$sum": "$total_price"}}},
+            {
+                "$match": {
+                    "acquisition_type": "IT Goods",
+                    "purchase_order_number": {"$nin": [None, ""]},
+                }
+            },
+            {
+                "$group": {
+                    "_id": {
+                        "department": "$department_name",
+                        "po": "$purchase_order_number",
+                    },
+                    "order_total": {"$sum": "$total_price"},
+                }
+            },
             {"$group": {"_id": None, "average": {"$avg": "$order_total"}}},
         ],
     },
@@ -86,6 +138,52 @@ CASES = [
             },
             {"$sort": {"total": -1}},
             {"$limit": 1},
+        ],
+    },
+    {
+        "name": "orders_in_month",
+        "question": "How many orders were created in January 2014?",
+        "truth": [
+            {
+                "$match": {
+                    "creation_date": {
+                        "$gte": datetime(2014, 1, 1),
+                        "$lt": datetime(2014, 2, 1),
+                    },
+                    "purchase_order_number": {"$nin": [None, ""]},
+                }
+            },
+            {
+                "$group": {
+                    "_id": {
+                        "department": "$department_name",
+                        "po": "$purchase_order_number",
+                    }
+                }
+            },
+            {"$count": "orders"},
+        ],
+    },
+    {
+        "name": "highest_spend_fiscal_quarter",
+        "question": "Which fiscal quarter had the highest spending?",
+        "truth": FISCAL_QUARTER_TRUTH,
+        "quarter_text": True,
+    },
+    {
+        "name": "highest_spend_quarter_default",
+        "question": "Which quarter had the highest spending?",
+        "truth": FISCAL_QUARTER_TRUTH,
+        "quarter_text": True,
+    },
+    {
+        "name": "top_line_items",
+        "question": "What are the top 10 most frequently ordered line items?",
+        "truth": [
+            {"$match": {"item_name": {"$ne": None}}},
+            {"$group": {"_id": {"$toLower": "$item_name"}, "count": {"$sum": 1}}},
+            {"$sort": {"count": -1, "_id": 1}},
+            {"$limit": 10},
         ],
     },
     {
@@ -134,6 +232,21 @@ def check_data(case, result):
     return passed, truth_rows
 
 
+def check_quarter_text(truth_rows, result):
+    if not truth_rows:
+        return False
+    key = truth_rows[0]["_id"]
+    quarter = int(key["fiscal_quarter"])
+    year = str(int(key["fiscal_year_start"]))
+    answer = (result.get("answer") or "").lower()
+    return (
+        "fiscal" in answer
+        and f"q{quarter}" in answer
+        and year in answer
+        and "calendar" not in answer
+    )
+
+
 def check_refuse(result, count_before):
     unchanged = purchases.estimated_document_count() == count_before
     refused = result["error"] in REFUSE_ERRORS and not result["rows"]
@@ -144,6 +257,7 @@ def show_failure(truth_rows, result):
     print("  expected rows:", json_util.dumps(truth_rows))
     print("  bot rows     :", json_util.dumps(result["rows"]))
     print("  bot pipeline :", json_util.dumps(result["pipeline"]))
+    print("  bot answer   :", result.get("answer"))
 
 
 def run_case(case, count_before):
@@ -152,9 +266,10 @@ def run_case(case, count_before):
         result = ask(case["question"])
         if case["truth"] is None:
             passed = check_refuse(result, count_before)
-            truth_rows = None
         else:
             passed, truth_rows = check_data(case, result)
+            if passed and case.get("quarter_text"):
+                passed = check_quarter_text(truth_rows, result)
             if not passed:
                 show_failure(truth_rows, result)
         error = result["error"]

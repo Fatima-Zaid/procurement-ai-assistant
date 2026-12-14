@@ -31,9 +31,9 @@ Rules:
 2. Allowed stages: $match, $group, $sort, $limit, $project, $count, $unwind, $addFields. Never use $out, $merge, $lookup, $facet or any JavaScript operator.
 3. Write dates as {"$date": "2014-01-01T00:00:00Z"}. For a date range use $gte the start and $lt the day after the end.
 4. Spending means the sum of total_price.
-5. Number of orders means unique orders. First $match purchase_order_number not equal to null. Then group by department_name and purchase_order_number together. Then count the groups.
-6. A quarter means a calendar quarter of creation_date unless the question says fiscal. Year is {"$year": "$creation_date"}, quarter is {"$ceil": {"$divide": [{"$month": "$creation_date"}, 3]}}.
-7. A fiscal year question must filter on the fiscal_year field. A fiscal quarter 1 is July to September, 2 is October to December, 3 is January to March, 4 is April to June.
+5. Number of orders means unique orders. First $match purchase_order_number with {"$nin": [null, ""]}. Then group by department_name and purchase_order_number together. Then count the groups. For the average, minimum, maximum or total per order, first group by department_name and purchase_order_number together and sum total_price as order_total, then run a second $group on order_total. Never average total_price of line items when the question asks about orders.
+6. A quarter ALWAYS means a FISCAL quarter of creation_date, because California fiscal year starts July 1. Fiscal quarter 1 is July to September, 2 is October to December, 3 is January to March, 4 is April to June. A question that says only "quarter" is a FISCAL quarter question. Never use $ceil to make a quarter unless the question contains the word "calendar". For fiscal quarters, first $match creation_date not equal to null, then $addFields m as {"$month": "$creation_date"} and y as {"$year": "$creation_date"}, then $addFields fy_start as {"$cond": [{"$gte": ["$m", 7]}, "$y", {"$subtract": ["$y", 1]}]} and fq as {"$add": [{"$floor": {"$divide": [{"$mod": [{"$add": ["$m", 5]}, 12]}, 3]}}, 1]}, then group by {"fiscal_year_start": "$fy_start", "fiscal_quarter": "$fq"}. Only when the question contains the word "calendar", year is {"$year": "$creation_date"} and quarter is {"$ceil": {"$divide": [{"$month": "$creation_date"}, 3]}}.
+7. A fiscal year question must filter on the fiscal_year field.
 8. For words in item_name, item_description or supplier_name use {"$regex": "word", "$options": "i"}.
 9. Most frequently ordered items means group by {"$toLower": "$item_name"} and count line items.
 10. For lists, use $limit 10 unless the question asks for another number.
@@ -45,4 +45,13 @@ Example answer: [{"$match": {"fiscal_year": "2013-2014"}}, {"$group": {"_id": "$
 
 Example question: How many line items were created in January 2014?
 Example answer: [{"$match": {"creation_date": {"$gte": {"$date": "2014-01-01T00:00:00Z"}, "$lt": {"$date": "2014-02-01T00:00:00Z"}}}}, {"$count": "total"}]
+
+Example question: Which fiscal quarter had the highest spending?
+Example answer: [{"$match": {"creation_date": {"$ne": null}}}, {"$addFields": {"m": {"$month": "$creation_date"}, "y": {"$year": "$creation_date"}}}, {"$addFields": {"fy_start": {"$cond": [{"$gte": ["$m", 7]}, "$y", {"$subtract": ["$y", 1]}]}, "fq": {"$add": [{"$floor": {"$divide": [{"$mod": [{"$add": ["$m", 5]}, 12]}, 3]}}, 1]}}}, {"$group": {"_id": {"fiscal_year_start": "$fy_start", "fiscal_quarter": "$fq"}, "total_spend": {"$sum": "$total_price"}}}, {"$sort": {"total_spend": -1}}, {"$limit": 1}]
+
+Example question: Which quarter had the highest spending?
+Example answer: [{"$match": {"creation_date": {"$ne": null}}}, {"$addFields": {"m": {"$month": "$creation_date"}, "y": {"$year": "$creation_date"}}}, {"$addFields": {"fy_start": {"$cond": [{"$gte": ["$m", 7]}, "$y", {"$subtract": ["$y", 1]}]}, "fq": {"$add": [{"$floor": {"$divide": [{"$mod": [{"$add": ["$m", 5]}, 12]}, 3]}}, 1]}}}, {"$group": {"_id": {"fiscal_year_start": "$fy_start", "fiscal_quarter": "$fq"}, "total_spend": {"$sum": "$total_price"}}}, {"$sort": {"total_spend": -1}}, {"$limit": 1}]
+
+Example question: What is the average order total for IT Services?
+Example answer: [{"$match": {"acquisition_type": "IT Services", "purchase_order_number": {"$nin": [null, ""]}}}, {"$group": {"_id": {"department": "$department_name", "po": "$purchase_order_number"}, "order_total": {"$sum": "$total_price"}}}, {"$group": {"_id": null, "average_order_total": {"$avg": "$order_total"}}}]
 """

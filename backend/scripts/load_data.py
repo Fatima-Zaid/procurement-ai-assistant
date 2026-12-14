@@ -1,12 +1,16 @@
+import os
 import re
 import sys
 
 import pandas as pd
+from dotenv import load_dotenv
 from pymongo import MongoClient
 
-MONGO_URI = "mongodb://localhost:27017"
-DB_NAME = "procurement"
-COLLECTION_NAME = "purchases"
+load_dotenv()
+
+MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
+DB_NAME = os.getenv("MONGO_DB_NAME", "procurement")
+COLLECTION_NAME = os.getenv("MONGO_COLLECTION", "purchases")
 BATCH_SIZE = 10000
 
 

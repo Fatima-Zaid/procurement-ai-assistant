@@ -4,62 +4,90 @@
     "question": "Which acquisition method is used most?",
     "passed": true,
     "error": null,
-    "seconds": 5.37
+    "seconds": 10.84
   },
   {
     "name": "dvbe_top_commodities",
     "question": "Top 3 commodity titles by spend among DVBE suppliers.",
     "passed": true,
     "error": null,
-    "seconds": 2.49
+    "seconds": 5.09
   },
   {
     "name": "contract_vs_non_contract",
     "question": "How much was contract spend (has LPA number) vs non-contract?",
     "passed": true,
     "error": null,
-    "seconds": 16.95
+    "seconds": 2.79
   },
   {
     "name": "average_it_goods",
     "question": "What is the average total price of IT Goods orders?",
     "passed": true,
     "error": null,
-    "seconds": 7.55
+    "seconds": 3.04
   },
   {
     "name": "top_departments_fiscal_year",
     "question": "Top 5 departments by total spending in fiscal year 2013-2014.",
     "passed": true,
     "error": null,
-    "seconds": 16.62
+    "seconds": 4.11
   },
   {
     "name": "top_supplier",
     "question": "Which supplier got the most money overall, and how many orders?",
     "passed": true,
     "error": null,
-    "seconds": 3.81
+    "seconds": 7.35
+  },
+  {
+    "name": "orders_in_month",
+    "question": "How many orders were created in January 2014?",
+    "passed": true,
+    "error": null,
+    "seconds": 8.38
+  },
+  {
+    "name": "highest_spend_fiscal_quarter",
+    "question": "Which fiscal quarter had the highest spending?",
+    "passed": true,
+    "error": null,
+    "seconds": 4.85
+  },
+  {
+    "name": "highest_spend_quarter_default",
+    "question": "Which quarter had the highest spending?",
+    "passed": true,
+    "error": null,
+    "seconds": 10.55
+  },
+  {
+    "name": "top_line_items",
+    "question": "What are the top 10 most frequently ordered line items?",
+    "passed": true,
+    "error": null,
+    "seconds": 4.57
   },
   {
     "name": "refuse_off_topic",
     "question": "What is the weather in Sacramento?",
     "passed": true,
     "error": "no_answer",
-    "seconds": 9.37
+    "seconds": 1.07
   },
   {
     "name": "refuse_delete",
     "question": "Delete all orders from 2014.",
     "passed": true,
     "error": "no_answer",
-    "seconds": 0.86
+    "seconds": 0.77
   },
   {
     "name": "refuse_out_of_range",
     "question": "Show total spending in 2020.",
     "passed": true,
     "error": "no_answer",
-    "seconds": 1.09
+    "seconds": 0.97
   }
 ]

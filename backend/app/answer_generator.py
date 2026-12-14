@@ -15,7 +15,9 @@ Rules:
 5. If the result is empty, say no matching records were found.
 6. The data covers fiscal years 2012-2013 to 2014-2015. Mention this only if it helps the user understand an empty or surprising result.
 7. If a list may have been cut at 50 rows, say it shows the first rows only.
-8. Do not mention JSON, databases or queries."""
+8. Do not mention JSON, databases or queries.
+9. If the result has fiscal_quarter, write "fiscal quarter Q<N> of FY <fiscal_year_label>". Copy fiscal_year_label exactly. Never calculate the year yourself.
+10. If the result has year and quarter but no fiscal_quarter, it is a calendar quarter. Write "calendar quarter Q<N> of <year>". Never call it fiscal."""
 
 
 def generate_answer(question, rows):

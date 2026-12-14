@@ -31,6 +31,18 @@ def fail(message, kind, tries):
     return {"error": message, "status": None}
 
 
+def add_fiscal_label(rows):
+    labeled = []
+    for row in rows:
+        new_row = dict(row)
+        key = new_row.get("_id")
+        if isinstance(key, dict) and "fiscal_year_start" in key:
+            start = int(key["fiscal_year_start"])
+            new_row["fiscal_year_label"] = f"{start}-{start + 1}"
+        labeled.append(new_row)
+    return labeled
+
+
 def write_query(state):
     tries = state["tries"] + 1
     logger.info("Agent attempt %s", tries)
@@ -76,7 +88,7 @@ def run_query(state):
 
 
 def write_answer(state):
-    answer = generate_answer(state["question"], state["rows"])
+    answer = generate_answer(state["question"], add_fiscal_label(state["rows"]))
     return {"answer": answer}
 
 

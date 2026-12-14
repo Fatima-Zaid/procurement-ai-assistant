@@ -4,8 +4,7 @@ A chat assistant that answers procurement questions in plain English. You ask a 
 
 Built as the technical assessment for the AI Engineering internship at Penny Software.
 
-- Video walkthrough: `ADD_VIDEO_LINK`
-- Repository: `ADD_GITHUB_LINK`
+- Repository: `https://github.com/Fatima-Zaid/procurement-ai-assistant.git`
 
 ## What it does
 

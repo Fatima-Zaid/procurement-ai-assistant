@@ -757,7 +757,7 @@ export default function App() {
                         <div className="h-[1px] bg-[#18122b]" />
                       </div>
                       <span className="font-pixel-mini text-[9px] sm:text-[10px] tracking-wider font-bold whitespace-nowrap">
-                        PENNY.EXE
+                        PENNY OS
                       </span>
                       <div className="flex-1 h-2.5 flex flex-col justify-between opacity-45">
                         <div className="h-[1px] bg-[#18122b]" />

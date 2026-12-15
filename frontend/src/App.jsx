@@ -9,12 +9,12 @@ const STARTERS = [
 ]
 
 const NOTEBOOK_PRESETS = [
-  "Top supplier?",
-  "How many orders?",
-  "Top 10 most frequently ordered line items",
+  "How many orders were created in March 2014?",
+  "Which quarter had the highest spending?",
+  "What are the most frequently ordered line items?",
   "Top 3 departments by spend in FY 2013-2014, and how many orders each?",
-  "Average order value for IT Goods",
   "Top 5 suppliers by total spend",
+  "Average order value for IT Goods",
   "How much did each department spend on IT Goods?",
   "How much was contract spend (has LPA number) vs non-contract?",
   "Top 3 commodity titles by spend among DVBE suppliers",

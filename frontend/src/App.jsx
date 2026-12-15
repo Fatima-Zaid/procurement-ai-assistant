@@ -9,6 +9,9 @@ const STARTERS = [
 ]
 
 const NOTEBOOK_PRESETS = [
+  "Top supplier?",
+  "How many orders?",
+  "Top 10 most frequently ordered line items",
   "Top 3 departments by spend in FY 2013-2014, and how many orders each?",
   "Average order value for IT Goods",
   "Top 5 suppliers by total spend",
